@@ -1,0 +1,16 @@
+# 4060 Laptop CUDA training environment for openPangu LoRA.
+# Install this file only in the training environment; board-side inference
+# continues to use Ascend OM/ACL and does not install CPU neural inference.
+--extra-index-url https://download.pytorch.org/whl/cu128
+
+torch==2.11.0+cu128
+torchvision==0.26.0+cu128
+torchaudio==2.11.0+cu128
+
+transformers==4.53.2
+peft==0.20.0
+accelerate==1.14.0
+safetensors==0.8.0
+onnx==1.17.0
+protobuf==7.36.2
+sentencepiece==0.2.0

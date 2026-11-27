@@ -1,0 +1,22 @@
+[Unit]
+Description=signversion2 openPangu local NPU service
+After=local-fs.target
+ConditionPathExists=/opt/signlanguage-orangepi/pangu_npu_server.py
+
+[Service]
+Type=simple
+# CANN needs the service user's home when unpacking device-side kernels.
+# Explicit User also lets systemd populate HOME for this system service.
+User=root
+WorkingDirectory=/opt/signlanguage-orangepi
+Environment=SIGNVERSION2_ROOT=/opt/signlanguage-orangepi
+Environment=SIGNVERSION2_REQUIRE_NPU=1
+Environment=ASCEND_RT_VISIBLE_DEVICES=0
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/opt/signlanguage-orangepi/scripts/check_pangu_npu_ready.sh
+ExecStart=/opt/signlanguage-orangepi/scripts/run_pangu_service.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

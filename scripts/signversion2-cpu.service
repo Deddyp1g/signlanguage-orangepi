@@ -1,0 +1,8 @@
+[Unit]
+Description=signversion2 retired non-NPU entry (fail-closed)
+After=local-fs.target
+Conflicts=signversion2-api.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo "CPU 回退入口已停用：部署神经网络必须通过 NPU 门禁" >&2; exit 1'

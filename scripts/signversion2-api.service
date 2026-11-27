@@ -1,0 +1,21 @@
+[Unit]
+Description=signversion2 API service
+After=local-fs.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/signlanguage-orangepi
+ExecStartPre=/opt/signlanguage-orangepi/scripts/check_npu_ready.sh
+ExecStart=/opt/signlanguage-orangepi/scripts/run_api_service.sh
+Restart=on-failure
+RestartSec=3
+Environment=SIGNVERSION2_APP_DIR=/opt/signlanguage-orangepi
+Environment=SIGNVERSION2_PORT=5002
+Environment=SIGNVERSION2_USE_NPU=1
+Environment=SIGNVERSION2_REQUIRE_NPU=1
+Environment=SIGNVERSION2_USE_TFNET_BACKBONE_NPU=1
+Environment=SIGNVERSION2_TFNET_BACKBONE_TEMP=64
+Environment=SIGNVERSION2_TFNET_SPECTRAL_TEMPORAL_OM=/opt/signlanguage-orangepi/npu_models/segments/board_om/tfnet_temporal_spectral_64.om
+
+[Install]
+WantedBy=multi-user.target

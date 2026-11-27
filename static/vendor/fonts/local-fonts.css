@@ -1,0 +1,9 @@
+.art-text {
+  font-family: "ZCOOL XiaoWei", "Droid Sans Fallback", "Noto Sans CJK SC",
+    "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.art-text,
+body {
+  font-synthesis: weight style;
+}

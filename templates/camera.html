@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>手语实时识别与语音合成系统</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230071E3'/%3E%3Cpath d='M10 17h12M16 11v12' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+    <!-- 本地 Font Awesome -->
+    <link href="/static/vendor/font-awesome/css/font-awesome.min.css" rel="stylesheet">
+    <!-- 本地字体兜底配置 -->
+    <link href="/static/vendor/fonts/local-fonts.css" rel="stylesheet">
+    <style>
+        /* 全局基础样式 */
+        html {
+            overflow-x: clip;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+            overflow-x: hidden;
+        }
+        .scroll-container {
+            overflow: hidden;
+            white-space: nowrap;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        .scroll-container:hover {
+            background: rgba(245, 245, 247, 0.5);
+        }
+        * {
+            transition: all 0.2s ease-in-out;
+        }
+        @font-face {
+            font-family: "ZCOOL XiaoWei";
+            src: local("ZCOOL XiaoWei"), local("ZCOOL QingKeHuangYou"), local("Droid Sans Fallback");
+            font-display: swap;
+        }
+
+        /* 自定义滚动条（苹果风格） */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F5F5F7;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #86868B;
+            border-radius: 3px;
+            transition: background 0.3s ease;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #0071E3;
+        }
+    </style>
+    <!-- 从现用本地 Tailwind bundle 预编译，动态状态 class 已包含 -->
+    <link href="/static/vendor/tailwind/camera-offline.css" rel="stylesheet">
+</head>
+<body class="bg-apple-gray min-h-screen">
+    <!-- 升级后的导航栏 - 苹果风格完整导航 -->
+    <nav class="bg-white shadow-apple sticky top-0 z-50 animate-fade-in">
+        <div class="container mx-auto px-6 py-3 flex items-center justify-between">
+            <!-- 左侧Logo与品牌名 -->
+            <div class="flex items-center space-x-4">
+                <!-- 品牌图标 -->
+                <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center text-apple-dark animate-float cursor-pointer border border-apple-gray hover:border-apple-dark">
+                    <i class="fa fa-hand-paper-o text-lg"></i>
+                </div>
+                <!-- 艺术字品牌名 -->
+                <h1 class="text-apple-dark">
+                    <span class="art-text">身声不息</span>
+                </h1>
+            </div>
+
+            <!-- 桌面端导航菜单 -->
+            <div class="hidden md:flex items-center space-x-8">
+                <a href="#" class="nav-item active text-apple-dark font-medium text-sm hover:text-apple-dark">首页</a>
+                <a href="#" class="nav-item text-apple-gray font-medium text-sm hover:text-apple-dark">功能介绍</a>
+                <a href="#" class="nav-item text-apple-gray font-medium text-sm hover:text-apple-dark">使用帮助</a>
+                <a href="#" class="nav-item text-apple-gray font-medium text-sm hover:text-apple-dark">关于我们</a>
+            </div>
+
+            <!-- 右侧功能按钮 -->
+            <div class="flex items-center space-x-4">
+                <!-- 设置按钮 -->
+                <button id="settings-btn" class="w-8 h-8 rounded-full flex items-center justify-center text-apple-gray hover:bg-apple-gray hover:text-apple-dark animate-float cursor-pointer">
+                    <i class="fa fa-cog"></i>
+                </button>
+                <!-- 帮助按钮 -->
+                <button class="w-8 h-8 rounded-full flex items-center justify-center text-apple-gray hover:bg-apple-gray hover:text-apple-dark animate-float cursor-pointer">
+                    <i class="fa fa-question-circle"></i>
+                </button>
+                <!-- 移动端汉堡菜单按钮 -->
+                <button id="menu-toggle" class="md:hidden w-8 h-8 rounded-full flex items-center justify-center text-apple-gray hover:bg-apple-gray hover:text-apple-dark animate-float cursor-pointer">
+                    <i class="fa fa-bars"></i>
+                </button>
+            </div>
+
+            <!-- 设置模态框 -->
+            <div id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+                <div class="bg-white rounded-2xl shadow-apple p-6 max-w-md w-full animate-fade-in">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 id="settings-title" class="text-xl font-semibold text-apple-dark">语音设置</h3>
+                        <button id="close-settings" class="w-8 h-8 rounded-full flex items-center justify-center text-apple-gray hover:bg-apple-gray hover:text-apple-dark animate-float cursor-pointer">
+                            <i class="fa fa-times"></i>
+                        </button>
+                    </div>
+
+                    <!-- 语音选项 -->
+                    <div class="space-y-4 mt-6">
+                        <div class="bg-apple-gray/10 p-4 rounded-lg">
+                            <label class="block text-sm font-medium text-apple-dark mb-2">性别选择</label>
+                            <select id="gender-select" class="w-full px-3 py-2 border border-apple-gray rounded-lg focus:outline-none focus:ring-2 focus:ring-apple-dark/30 focus:border-apple-dark transition-all">
+                                <option value="男">男</option>
+                                <option value="女">女</option>
+                                <option value="中性" selected>中性</option>
+                            </select>
+                        </div>
+                        <div class="bg-apple-gray/10 p-4 rounded-lg">
+                            <label class="block text-sm font-medium text-apple-dark mb-2">语音库选择</label>
+                            <select id="voice-library-select" class="w-full px-3 py-2 border border-apple-gray rounded-lg focus:outline-none focus:ring-2 focus:ring-apple-dark/30 focus:border-apple-dark transition-all">
+                                <option value="大模型音库（超拟人）" selected>大模型音库（超拟人）</option>
+                                <option value="臻品音库（1万次/天）">臻品音库（1万次/天）</option>
+                                <option value="精品音库（5万次/天）">精品音库（5万次/天）</option>
+                                <option value="基础音库（5万次/天）">基础音库（5万次/天）</option>
+                            </select>
+                        </div>
+                        <div class="bg-apple-gray/10 p-4 rounded-lg">
+                            <label class="block text-sm font-medium text-apple-dark mb-2">音色选择</label>
+                            <select id="voice-select" class="w-full px-3 py-2 border border-apple-gray rounded-lg focus:outline-none focus:ring-2 focus:ring-apple-dark/30 focus:border-apple-dark transition-all">
+                                <option value="">请选择音色</option>
+                                <!-- 音色选项将通过JavaScript动态加载 -->
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 确定按钮 -->
+                    <button id="save-settings" class="w-full mt-6 bg-apple-dark text-white py-3 px-6 rounded-lg font-medium hover:bg-apple-dark/90 transition-all shadow-sm hover:shadow-md">
+                        保存设置
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 移动端导航菜单 -->
+        <div id="mobile-menu" class="mobile-menu fixed top-0 right-0 h-full w-64 bg-white shadow-lg z-60 pt-16 px-6 md:hidden">
+            <div class="flex flex-col space-y-6">
+                <a href="#" class="nav-item active text-apple-dark font-medium py-2 border-b border-gray-100">首页</a>
+                <a href="#" class="nav-item text-apple-gray font-medium py-2 border-b border-gray-100 hover:text-apple-dark">功能介绍</a>
+                <a href="#" class="nav-item text-apple-gray font-medium py-2 border-b border-gray-100 hover:text-apple-dark">使用帮助</a>
+                <a href="#" class="nav-item text-apple-gray font-medium py-2 hover:text-apple-dark">关于我们</a>
+            </div>
+            <!-- 移动端关闭按钮 -->
+            <button id="menu-close" class="absolute top-6 right-6 w-8 h-8 rounded-full flex items-center justify-center text-apple-gray hover:bg-apple-gray hover:text-apple-red cursor-pointer">
+                <i class="fa fa-times"></i>
+            </button>
+        </div>
+    </nav>
+
+    <!-- 主内容区域 - 增加加载动画和交互 -->
+    <main class="container mx-auto px-6 py-8">
+        <!-- 核心内容容器 -->
+        <div class="flex flex-col lg:flex-row gap-6 mb-8">
+            <!-- 左侧：摄像头预览（增加交互动画） -->
+            <div class="lg:w-1/4 w-full animate-fade-in" style="animation-delay: 0.2s;">
+                <div class="bg-white rounded-2xl shadow-apple p-4 animate-float cursor-default">
+                    <h2 class="text-xl font-semibold text-apple-dark mb-3 flex items-center group">
+                        <i class="fa fa-video-camera text-apple-dark mr-2 transition-transform group-hover:rotate-12"></i>
+                        摄像头预览
+                    </h2>
+                    <div class="relative w-full max-w-xs">
+                        <!-- 摄像头窗口增加hover效果 -->
+                        <video id="camera-preview" class="w-full h-auto rounded-xl border border-apple-gray/30 hover:border-apple-dark/30 animate-float transform scale-x-[-1]" autoplay playsinline muted width="320" height="240"></video>
+                        <img id="media-image-preview" class="hidden w-full h-auto rounded-xl border border-apple-gray/30" alt="导入图片预览">
+                        <canvas id="canvas" class="hidden"></canvas>
+
+                        <!-- 状态指示器 - 增加动画 -->
+                        <div id="status-indicator" class="absolute top-2 right-2 bg-red-500 text-white px-3 py-1 rounded-full text-xs font-medium animate-status animate-breathe">
+                            未检测到手势
+                        </div>
+
+                        <!-- 录制提示 - 增强动画 -->
+                        <div id="recording-indicator" class="absolute bottom-2 left-2 bg-red-500 text-white px-3 py-1 rounded-full text-xs font-medium hidden animate-status animate-breathe">
+                            <i class="fa fa-circle animate-pulse mr-1"></i> 录制中
+                        </div>
+                    </div>
+                    <!-- 操作提示增加交互 -->
+                    <div class="mt-3 text-center text-apple-gray text-sm animate-float cursor-default">
+                        <p class="group"><i class="fa fa-keyboard-o mr-1 group-hover:text-apple-dark"></i> 摄像头模式按住回车录制；素材模式按一次回车处理</p>
+                        <p id="operation-status" role="status" aria-live="polite" class="mt-1">正在初始化摄像头...</p>
+                        <div id="npu-status" class="mt-2 flex flex-wrap gap-1 justify-center text-[11px]"></div>
+                    </div>
+                    <div class="mt-4 border-t border-gray-100 pt-4">
+                        <div class="flex flex-wrap gap-2 justify-center">
+                            <button id="choose-video" type="button" class="px-3 py-2 rounded-lg bg-apple-gray text-apple-dark text-sm hover:bg-gray-200">
+                                <i class="fa fa-file-video-o mr-1" aria-hidden="true"></i>选择 MP4
+                            </button>
+                            <input id="video-input" class="hidden" type="file" accept="video/mp4,.mp4" aria-label="选择 MP4 视频">
+                            <button id="choose-images" type="button" class="px-3 py-2 rounded-lg bg-apple-gray text-apple-dark text-sm hover:bg-gray-200">
+                                <i class="fa fa-picture-o mr-1" aria-hidden="true"></i>选择图片序列
+                            </button>
+                            <input id="image-input" class="hidden" type="file" accept="image/*" multiple aria-label="选择图片序列">
+                            <button id="clear-media" type="button" class="px-3 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm hover:bg-gray-50" disabled>
+                                <i class="fa fa-times mr-1" aria-hidden="true"></i>清除素材
+                            </button>
+                        </div>
+                        <p id="media-status" role="status" aria-live="polite" tabindex="-1" class="mt-2 text-center text-apple-gray text-xs">未导入素材</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：语音内容滚动显示 -->
+            <div class="lg:w-3/4 w-full animate-fade-in" style="animation-delay: 0.4s;">
+                <div class="bg-white rounded-2xl shadow-apple p-6 h-full animate-float cursor-default">
+                    <h2 class="text-xl font-semibold text-apple-dark mb-6 flex items-center group">
+                        <i class="fa fa-volume-up text-apple-dark mr-2 transition-transform group-hover:scale-110"></i>
+                        语音内容
+                    </h2>
+
+                    <!-- 滚动文字区域增强交互 -->
+                    <div class="scroll-container bg-apple-gray/30 rounded-2xl p-8 h-48 flex items-center border border-transparent hover:border-apple-blue/20" role="region" aria-label="语音识别字幕" tabindex="0">
+                        <p id="subtitle" class="text-8xl font-bold text-apple-dark animate-scroll">
+                            按住回车录制，或导入素材后按回车处理
+                        </p>
+                    </div>
+
+                    <!-- 音频状态增强动画 -->
+                    <div class="mt-4 flex justify-end">
+                        <span id="audio-status" class="text-2xl text-apple-gray animate-float cursor-pointer hover:text-apple-dark">
+                            <i class="fa fa-volume-off transition-transform hover:rotate-15"></i>
+                        </span>
+                    </div>
+
+                    <!-- 提示文字增加交互 -->
+                    <div class="mt-4 text-apple-gray text-sm animate-float cursor-default">
+                        <p id="subtitle-hint" class="group"><i class="fa fa-lightbulb-o text-apple-dark mr-1 group-hover:text-yellow-500"></i> 识别结果将在此滚动显示；普通模式下长文本自动轮播，减少动态效果时可手动滚动阅读</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 下方：情绪识别结果 -->
+        <div class="bg-white rounded-2xl shadow-apple p-6 animate-fade-in animate-float cursor-default" style="animation-delay: 0.6s;">
+            <h2 class="text-xl font-semibold text-apple-dark mb-4 flex items-center group">
+                <i class="fa fa-heart text-apple-dark mr-2 transition-colors group-hover:text-red-500"></i>
+                情绪识别结果
+            </h2>
+
+            <!-- 情绪识别展示 - 增强交互 -->
+            <div id="emotion-result" class="text-2xl font-semibold text-apple-dark p-6 bg-apple-gray/10 rounded-2xl border-l-4 border-apple-dark flex items-center justify-center hover:bg-apple-gray/20 transition-all duration-300">
+                <i class="fa fa-meh-o text-apple-gray mr-3 text-3xl animate-breathe"></i>
+                <span>等待检测</span>
+            </div>
+
+            <!-- 操作提示 -->
+            <div class="mt-4 text-apple-gray text-sm flex items-center justify-center animate-float cursor-default">
+                <i class="fa fa-hand-pointer-o text-apple-dark mr-2 transition-transform hover:scale-110"></i>
+                <p class="group hover:text-apple-dark">识别结果会显示实际返回的字幕、情绪和语音</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- 页脚 - 增加交互 -->
+    <footer class="bg-white text-apple-gray py-6 mt-16 animate-fade-in" style="animation-delay: 0.8s;">
+        <div class="container mx-auto px-6 text-center text-sm">
+            <p class="hover:text-apple-dark transition-colors cursor-default">&copy; 2030 手语实时识别与语音合成系统 | 设计风格参考 Apple 人机界面指南</p>
+            <!-- 新增页脚链接 -->
+            <div class="mt-3 flex justify-center space-x-6 text-xs">
+                <a href="#" class="text-apple-gray hover:text-apple-dark">隐私政策</a>
+                <a href="#" class="text-apple-gray hover:text-apple-dark">使用条款</a>
+                <a href="#" class="text-apple-gray hover:text-apple-dark">联系我们</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 遮罩层（移动端菜单） -->
+    <div id="overlay" class="fixed inset-0 bg-black/20 z-50 hidden transition-opacity duration-300 opacity-0"></div>
+
+    <!-- JavaScript - 录制与摄像头逻辑 -->
+    <script src="/static/js/recording.js"></script>
+    <script src="/static/js/camera.js"></script>
+</body>
+</html>
